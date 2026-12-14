@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>布朗棘輪與漲落定理 Brownian Ratchet &amp; Jarzynski Equality</title>
+<style>
+:root{--bg:#160f1e;--card:#221733;--card2:#2b1e42;--ink:#f1eafb;--mut:#b3a3d1;--acc:#ffb454;--acc2:#8be9c8;--acc3:#ff8fa3;--line:#3d2c5e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1000px 500px at 85% -10%,#3a2566 0,var(--bg) 55%);color:var(--ink);line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(1.5rem,4.5vw,2.3rem);margin:.2em 0 .1em}h1 .en{color:var(--acc);font-size:.55em;display:block;letter-spacing:.04em}
+.sub{color:var(--mut);margin:.2em 0 1em}.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:860px){.grid{grid-template-columns:320px 1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+canvas{width:100%;height:auto;display:block;background:#130c20;border-radius:10px;border:1px solid var(--line)}
+label{display:block;margin:14px 0 4px;font-weight:600}label span{float:right;color:var(--acc);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+button{background:#38265e;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.95rem}
+button:hover{background:#463078}button.primary{background:var(--acc);color:#231600;border-color:transparent;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.stat{background:#1a1130;border:1px solid var(--line);border-radius:10px;padding:10px}.stat b{display:block;font-size:1.12rem;color:var(--acc2);font-variant-numeric:tabular-nums}.stat small{color:var(--mut)}
+.legend{font-size:.9rem;color:var(--mut);margin-top:8px}
+.eq{font-family:Georgia,serif;background:#1a1130;border:1px solid var(--line);border-radius:10px;padding:10px 14px;overflow-x:auto;white-space:nowrap}
+footer{color:var(--mut);font-size:.85rem;border-top:1px solid var(--line);margin-top:22px;padding-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>布朗棘輪與漲落定理<span class="en">BROWNIAN RATCHET &amp; JARZYNSKI EQUALITY</span></h1>
+<p class="sub"><b>閃爍棘輪</b>（flashing ratchet）：不對稱鋸齒勢周期性開／關，過阻尼 Langevin 粒子在無平均外力下產生定向漂移——能量來自開關勢能所做的功，不違反熱力學第二定律。下方再以諧振阱剛性切換的大量軌跡功統計驗證 <b>Jarzynski 等式</b>。單位：k<sub>B</sub>T=γ=L=1，D=k<sub>B</sub>T/γ=1。</p>
+<div class="grid">
+<section class="card">
+<h2>控制</h2>
+<label>勢壘高度 V₀ (k<sub>B</sub>T) <span id="v0Val"></span></label>
+<input id="v0" type="range" min="0" max="8" step="0.25" value="5">
+<label>閃爍周期 τ <span id="tauVal"></span></label>
+<input id="tau" type="range" min="0.2" max="4" step="0.1" value="1">
+<label>不對稱參數 a（峰位置） <span id="aVal"></span></label>
+<input id="asym" type="range" min="0.1" max="0.9" step="0.05" value="0.3">
+<label>負載力 F（反向） <span id="loadVal"></span></label>
+<input id="load" type="range" min="0" max="3" step="0.1" value="0">
+<div class="btns">
+<button class="primary" id="run">▶ 重新模擬</button>
+<button data-preset="sym">對稱勢 a=0.5</button>
+<button data-preset="off">無勢 V₀=0</button>
+<button data-preset="stall">大負載失速</button>
+</div>
+<p class="eq">dx = [−V′(x)·s(t) − F]dt + √(2D) dW</p>
+<p>勢開時粒子被吸到整數位置的勢阱；勢關時自由擴散。峰在 a=0.3，往右跨壘距離短、往左長，重新開啟時較常被右邊的阱捕獲 → 向右漂移。a=0.5 或 V₀=0 時漂移消失（細緻平衡）。</p>
+<p class="eq">⟨e<sup>−W/k<sub>B</sub>T</sup>⟩ = e<sup>−ΔF/k<sub>B</sub>T</sup>（Jarzynski）</p>
+<p>諧振阱 k:1→4 線性切換，ΔF=(k<sub>B</sub>T/2)ln4≈0.693。即使快速切換、平均功 ⟨W⟩&gt;ΔF，指數平均仍精確給出 ΔF（教學模型，軌跡數有限時有統計誤差）。</p>
+</section>
+<section class="card">
+<canvas id="plot" width="720" height="360"></canvas>
+<div class="legend">鋸齒勢 V(x)（橘）與粒子系綜位置直方圖（綠，模擬結束時，示意）；下方曲線為平均位移 ⟨x⟩(t)</div>
+<canvas id="work" width="720" height="220" style="margin-top:12px"></canvas>
+<div class="legend">Jarzynski 功分布 P(W)（k:1→4）；虛線：ΔF 與平均功 ⟨W⟩</div>
+<div class="stats">
+<div class="stat"><small>平均位移 ⟨x⟩</small><b id="sDisp">—</b></div>
+<div class="stat"><small>漂移速度 v</small><b id="sVel">—</b></div>
+<div class="stat"><small>⟨e<sup>−W</sup>⟩（軌跡平均）</small><b id="sJarz">—</b></div>
+<div class="stat"><small>e<sup>−ΔF</sup>=√(k₀/k₁) 理論</small><b id="sJarzTh">—</b></div>
+<div class="stat"><small>平均功 ⟨W⟩</small><b id="sW">—</b></div>
+<div class="stat"><small>ΔF</small><b id="sDF">—</b></div>
+</div>
+</section>
+</div>
+<footer>免責聲明：本頁為非營利教育用途之教學模型／示意模擬。過阻尼 Langevin 方程以 Euler–Maruyama 法離散（dt=0.002），粒子數與軌跡數有限，漂移與 Jarzynski 平均含統計誤差；模型忽略慣性、流體動力學交互作用與真實分子馬達的化學細節，不應作為實驗設計依據。</footer>
+</div>
+<script>
+'use strict';
+/* Seeded RNG (mulberry32) + Box-Muller gaussian */
+function createRng(seed) {
+  let s = (seed == null ? 12345 : seed) >>> 0, spare = null;
+  const next = () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  next.gauss = () => {
+    if (spare != null) { const v = spare; spare = null; return v; }
+    let u = 0, v = 0, r = 0;
+    do { u = next() * 2 - 1; v = next() * 2 - 1; r = u * u + v * v; } while (r >= 1 || r === 0);
+    const f = Math.sqrt(-2 * Math.log(r) / r);
+    spare = v * f;
+    return u * f;
+  };
+  return next;
+}
+/* Asymmetric sawtooth, period 1, minima at integers, peak V0 at x=a (mod 1) */
+function potential(x, V0, a) {
+  const u = x - Math.floor(x);
+  return u < a ? V0 * u / a : V0 * (1 - u) / (1 - a);
+}
+function force(x, V0, a) { // -dV/dx
+  const u = x - Math.floor(x);
+  return u < a ? -V0 / a : V0 / (1 - a);
+}
+function simulateRatchet(opts) {
+  opts = opts || {};
+  const V0 = opts.V0 != null ? opts.V0 : 5;
+  const period = opts.period != null ? opts.period : 1;
+  const a = opts.asym != null ? opts.asym : 0.3;
+  const load = opts.load || 0;
+  const N = opts.N || 450, cycles = opts.cycles || 16, dt = opts.dt || 0.002;
+  const rng = createRng(opts.seed != null ? opts.seed : 42);
+  const stepsPerCycle = Math.max(2, Math.round(period / dt));
+  const totalSteps = stepsPerCycle * cycles;
+  const pos = new Float64Array(N); // start at a minimum
+  const noiseAmp = Math.sqrt(2 * dt); // D=1
+  const history = [{ t: 0, mean: 0 }];
+  for (let s = 0; s < totalSteps; s++) {
+    const phase = (s % stepsPerCycle) / stepsPerCycle;
+    const on = phase < 0.5;
+    for (let i = 0; i < N; i++) {
+      const f = (on ? force(pos[i], V0, a) : 0) - load;
+      pos[i] += f * dt + noiseAmp * rng.gauss();
+    }
+    if ((s + 1) % stepsPerCycle === 0) {
+      let m = 0; for (let i = 0; i < N; i++) m += pos[i];
+      history.push({ t: (s + 1) * dt, mean: m / N });
+    }
+  }
+  let mean = 0, varr = 0;
+  for (let i = 0; i < N; i++) mean += pos[i];
+  mean /= N;
+  for (let i = 0; i < N; i++) varr += (pos[i] - mean) * (pos[i] - mean);
+  const totalTime = totalSteps * dt;
+  return { positions: pos, mean, std: Math.sqrt(varr / N), velocity: mean / totalTime,
+           totalTime, history, V0, period, asym: a, load, N };
+}
+/* Jarzynski: harmonic trap stiffness k0 -> k1 linearly over tau, kT=gamma=1.
+   Work W = ∫ 1/2 x^2 dk ;  ΔF = 1/2 ln(k1/k0). Initial x ~ N(0, 1/k0). */
+function jarzynski(opts) {
+  opts = opts || {};
+  const k0 = opts.k0 != null ? opts.k0 : 1, k1 = opts.k1 != null ? opts.k1 : 4;
+  const tau = opts.tau != null ? opts.tau : 1;
+  const traj = opts.traj || 4000, dt = opts.dt || 0.002;
+  const rng = createRng(opts.seed != null ? opts.seed : 7);
+  const steps = Math.max(1, Math.round(tau / dt));
+  const dk = (k1 - k0) / steps, noiseAmp = Math.sqrt(2 * dt);
+  const works = new Float64Array(traj);
+  let sumExp = 0, sumW = 0;
+  for (let tr = 0; tr < traj; tr++) {
+    let x = rng.gauss() / Math.sqrt(k0), W = 0;
+    for (let s = 0; s < steps; s++) {
+      const k = k0 + dk * s;
+      W += 0.5 * x * x * dk;
+      x += -k * x * dt + noiseAmp * rng.gauss();
+    }
+    works[tr] = W; sumW += W; sumExp += Math.exp(-W);
+  }
+  const deltaF = 0.5 * Math.log(k1 / k0);
+  return { works, meanWork: sumW / traj, meanExp: sumExp / traj,
+           predicted: Math.exp(-deltaF), deltaF,
+           jarzynskiDeltaF: -Math.log(sumExp / traj), k0, k1, tau, traj };
+}
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+const state = { ratchet: null, jarz: null };
+const fmt = (v, d) => v == null || !isFinite(v) ? '—' : v.toFixed(d == null ? 3 : d);
+function draw() {
+  const r = state.ratchet, j = state.jarz; if (!r || !j) return;
+  const c = $('plot'), ctx = c && c.getContext ? c.getContext('2d') : null;
+  if (ctx) {
+    const W = c.width, H = c.height, pad = 46, topH = H * 0.62;
+    ctx.clearRect(0, 0, W, H);
+    const xmin = -2, xmax = Math.max(4, Math.ceil(r.mean + 2));
+    const X = v => pad + (v - xmin) / (xmax - xmin) * (W - 2 * pad);
+    ctx.strokeStyle = '#3d2c5e'; ctx.fillStyle = '#b3a3d1'; ctx.font = '13px system-ui';
+    // histogram of final positions
+    const bins = 60, counts = new Array(bins).fill(0);
+    r.positions.forEach(p => { const b = Math.floor((p - xmin) / (xmax - xmin) * bins); if (b >= 0 && b < bins) counts[b]++; });
+    const cmax = Math.max(...counts, 1);
+    ctx.fillStyle = 'rgba(139,233,200,.55)';
+    counts.forEach((ct, b) => {
+      const bw = (W - 2 * pad) / bins;
+      ctx.fillRect(pad + b * bw, topH - ct / cmax * (topH - 40), bw - 1, ct / cmax * (topH - 40));
+    });
+    // potential
+    const vmax = Math.max(r.V0, 1);
+    ctx.strokeStyle = '#ffb454'; ctx.lineWidth = 2.4; ctx.beginPath();
+    for (let px = pad; px <= W - pad; px += 2) {
+      const xv = xmin + (px - pad) / (W - 2 * pad) * (xmax - xmin);
+      const py = topH - potential(xv, r.V0, r.asym) / vmax * (topH - 40);
+      px === pad ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    } ctx.stroke();
+    ctx.fillStyle = '#b3a3d1'; ctx.fillText('V(x) / 位置直方圖', pad, 18);
+    for (let xv = Math.ceil(xmin); xv <= xmax; xv++) ctx.fillText(String(xv), X(xv) - 3, topH + 16);
+    // mean displacement history
+    const hy0 = topH + 34, hy1 = H - 26;
+    const mmax = Math.max(1, ...r.history.map(h => Math.abs(h.mean))) * 1.15;
+    ctx.strokeStyle = '#3d2c5e'; ctx.beginPath();
+    ctx.moveTo(pad, hy1 - (0 + mmax) / (2 * mmax) * (hy1 - hy0));
+    ctx.lineTo(W - pad, hy1 - (0 + mmax) / (2 * mmax) * (hy1 - hy0)); ctx.stroke();
+    ctx.strokeStyle = '#8be9c8'; ctx.lineWidth = 2.4; ctx.beginPath();
+    r.history.forEach((h, i) => {
+      const px = pad + h.t / r.totalTime * (W - 2 * pad);
+      const py = hy1 - (h.mean + mmax) / (2 * mmax) * (hy1 - hy0);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }); ctx.stroke();
+    ctx.fillStyle = '#b3a3d1'; ctx.fillText('⟨x⟩(t)', pad, hy0 - 6);
+  }
+  const c2 = $('work'), ctx2 = c2 && c2.getContext ? c2.getContext('2d') : null;
+  if (ctx2) {
+    const W = c2.width, H = c2.height, pad = 46;
+    ctx2.clearRect(0, 0, W, H);
+    let wmin = Infinity, wmax = -Infinity;
+    j.works.forEach(w => { wmin = Math.min(wmin, w); wmax = Math.max(wmax, w); });
+    wmin = Math.min(wmin, 0); wmax = Math.min(wmax, j.meanWork + 3);
+    const bins = 44, counts = new Array(bins).fill(0);
+    j.works.forEach(w => { const b = Math.floor((w - wmin) / (wmax - wmin) * bins); if (b >= 0 && b < bins) counts[b]++; });
+    const cmax = Math.max(...counts, 1), X = v => pad + (v - wmin) / (wmax - wmin) * (W - 2 * pad);
+    ctx2.fillStyle = 'rgba(255,180,84,.6)';
+    counts.forEach((ct, b) => {
+      const bw = (W - 2 * pad) / bins;
+      ctx2.fillRect(pad + b * bw, H - 36 - ct / cmax * (H - 70), bw - 1, ct / cmax * (H - 70));
+    });
+    ctx2.font = '13px system-ui';
+    [[j.deltaF, '#8be9c8', 'ΔF'], [j.meanWork, '#ff8fa3', '⟨W⟩']].forEach(([v, col, lab]) => {
+      ctx2.strokeStyle = col; ctx2.setLineDash([5, 4]); ctx2.beginPath();
+      ctx2.moveTo(X(v), 14); ctx2.lineTo(X(v), H - 36); ctx2.stroke(); ctx2.setLineDash([]);
+      ctx2.fillStyle = col; ctx2.fillText(lab, X(v) - 8, H - 18);
+    });
+    ctx2.fillStyle = '#b3a3d1'; ctx2.fillText('W (k_B T)', W - pad - 52, H - 18);
+  }
+  $('sDisp').textContent = fmt(r.mean); $('sVel').textContent = fmt(r.velocity);
+  $('sJarz').textContent = fmt(j.meanExp); $('sJarzTh').textContent = fmt(j.predicted);
+  $('sW').textContent = fmt(j.meanWork); $('sDF').textContent = fmt(j.deltaF);
+}
+function labels() {
+  $('v0Val').textContent = (+$('v0').value).toFixed(2);
+  $('tauVal').textContent = (+$('tau').value).toFixed(1);
+  $('aVal').textContent = (+$('asym').value).toFixed(2);
+  $('loadVal').textContent = (+$('load').value).toFixed(1);
+}
+function run() {
+  labels();
+  state.ratchet = simulateRatchet({ V0: +$('v0').value, period: +$('tau').value,
+    asym: +$('asym').value, load: +$('load').value, seed: 42 });
+  state.jarz = jarzynski({ k0: 1, k1: 4, tau: 1, traj: 3000, seed: 7 });
+  draw();
+}
+['v0', 'tau', 'asym', 'load'].forEach(id => $(id).addEventListener('input', labels));
+$('run').addEventListener('click', run);
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+  const p = b.getAttribute('data-preset');
+  if (p === 'sym') { $('asym').value = 0.5; $('v0').value = 5; $('load').value = 0; }
+  if (p === 'off') { $('v0').value = 0; $('load').value = 0; }
+  if (p === 'stall') { $('v0').value = 5; $('asym').value = 0.3; $('load').value = 2.5; }
+  run();
+}));
+run();
+window.__app = { createRng, potential, force, simulateRatchet, jarzynski, state };
+</script>
+</body>
+</html>
